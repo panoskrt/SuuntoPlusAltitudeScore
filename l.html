@@ -1,0 +1,217 @@
+<!--
+  Live graph: altitude and acclimatization score over the last 60 minutes,
+  newest on the right. Altitude (foreground colour) is scaled to its own
+  min-max range (labels on the left), the score (blue) to 0-100 (labels on
+  the right), so the two lines show how the score answers a climb or descent.
+
+  main.js samples every minute whichever view is shown and keeps the history,
+  because this template is rebuilt each time it is shown. It sends the history
+  a page at a time while this view is up (see sendLivePage in main.js):
+  liveHead = index of the page's newest sample * 4 + tag, live0..live6 = that
+  sample and the six before it, each ((altitude + 1000) * 128 + score) * 4 +
+  tag, with 0 for the altitude/score part when there is no sample. A page whose
+  tags don't all match was read while main.js was writing the next one and is
+  dropped. The whole 60 minutes arrives within about 9 seconds.
+-->
+<uiView
+  onLoad="
+    var POINTS = 60;
+    var PAGE = 7;
+    var TICK = 15;
+    var alts = [];
+    var scores = [];
+    var newest = 0;
+    var lastHead = 0;
+    var timer = null;
+    for (var s = 0; s < POINTS; s++) {
+      alts.push(null);
+      scores.push(null);
+    }
+
+    // Stores a page by sample index, first moving the window on to its newest sample.
+    var take = function (head, vals) {
+      head = Math.round(Number(head));
+      if (!(head > 0) || head === lastHead) return;
+      var tag = head % 4;
+      var idx = (head - tag) / 4;
+      var k;
+      for (k = 0; k < PAGE; k++) {
+        vals[k] = Math.round(Number(vals[k]));
+        if (!(vals[k] >= 0) || vals[k] % 4 !== tag) return;
+      }
+      lastHead = head;
+      if (newest === 0) newest = idx;
+      for (var shift = Math.min(POINTS, idx - newest); shift > 0; shift--) {
+        alts.shift();
+        scores.shift();
+        alts.push(null);
+        scores.push(null);
+      }
+      if (idx > newest) newest = idx;
+      for (k = 0; k < PAGE; k++) {
+        var slot = POINTS - 1 - (newest - (idx - k));
+        if (slot < 0) break;
+        if (slot >= POINTS) continue;
+        var p = (vals[k] - tag) / 4;
+        alts[slot] = p > 0 ? Math.floor(p / 128) - 1000 : null;
+        scores[slot] = p > 0 ? p % 128 : null;
+      }
+      control('#chart', 'REFRESH');
+    };
+
+    var fetchPoint = function (k, vals, done) {
+      $.get('/Zapp/{zapp_index}/Output/live' + k, function (v) { vals[k] = v; done(); });
+    };
+
+    // Reads the page main.js is currently showing (it changes every second).
+    var poll = function () {
+      var got = 0;
+      var head = 0;
+      var vals = [];
+      var done = function () {
+        if (++got === PAGE + 1) take(head, vals);
+      };
+      $.get('/Zapp/{zapp_index}/Output/liveHead', function (v) { head = v; done(); });
+      for (var k = 0; k < PAGE; k++) fetchPoint(k, vals, done);
+    };
+
+    var altLabel = function (v) {
+      try {
+        var s = formatValue(v, 'Altitude_Fourdigits');
+        if (s !== undefined && s !== null && s !== '') return '' + s;
+      } catch (e) {
+        // Fall back to metres.
+      }
+      return '' + Math.round(v);
+    };
+
+    var plot = function (ctx, values, lo, hi, top, h) {
+      var step = ctx.width / (POINTS - 1);
+      var x0 = step * (POINTS - values.length);
+      var drawing = false;
+      ctx.beginPath();
+      for (var i = 0; i < values.length; i++) {
+        var v = values[i];
+        if (v === null || v === undefined) {
+          drawing = false;
+          continue;
+        }
+        var y = top + h * (1 - (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo));
+        if (drawing) ctx.lineTo(x0 + i * step, y);
+        else ctx.moveTo(x0 + i * step, y);
+        drawing = true;
+      }
+      ctx.stroke();
+    };
+
+    function drawChart(ctx) {
+      var fg = getStyle('css:.cm-bgc', 'color') || '#FFF';
+      var mid = getStyle('css:.cm-mid', 'color') || '#666';
+      var blue = getStyle('css:.c-lightblue', 'color') || '#0AF';
+      // Scale labels get their own rows above and below the plot, so the
+      // lines (whose newest point is often at the top or bottom) never cover them.
+      var font = Math.round(ctx.height / 10);
+      var row = font + Math.round(ctx.height / 30);
+      var top = row;
+      var h = ctx.height - 2 * row;
+      var base = top + h;
+      var tick = Math.round(ctx.height / 30) + 2;
+      var i;
+
+      ctx.font = font + 'px monospace numbers';
+      ctx.lineCap = 'round';
+
+      // Baseline, and a tick every TICK samples back from now (15 min at 1 min).
+      ctx.fillStyle = mid;
+      ctx.fillRect(0, base, ctx.width, 2);
+      for (i = POINTS - 1; i >= 0; i -= TICK) {
+        ctx.fillRect(Math.min(ctx.width - 2, ctx.width * i / (POINTS - 1)), base - tick, 2, tick);
+      }
+
+      // Altitude range: at least 50 m, centred on the data, on 10 m steps.
+      var lo = null;
+      var hi = null;
+      for (i = 0; i < alts.length; i++) {
+        var a = alts[i];
+        if (a === null || a === undefined) continue;
+        lo = lo === null ? a : Math.min(lo, a);
+        hi = hi === null ? a : Math.max(hi, a);
+      }
+      if (lo === null) {
+        ctx.fillStyle = mid;
+        var wait = 'Collecting...';
+        ctx.fillText(wait, (ctx.width - ctx.measureText(wait).width) / 2, top + (h - font) / 2);
+        return;
+      }
+      if (hi - lo < 50) {
+        var c = (hi + lo) / 2;
+        lo = c - 25;
+        hi = c + 25;
+      }
+      lo = Math.floor(lo / 10) * 10;
+      hi = Math.ceil(hi / 10) * 10;
+
+      ctx.lineWidth = Math.max(2, Math.round(ctx.height / 45));
+      ctx.strokeStyle = fg;
+      plot(ctx, alts, lo, hi, top, h);
+      ctx.strokeStyle = blue;
+      plot(ctx, scores, 0, 100, top, h);
+
+      // Scale labels: altitude on the left, score on the right.
+      ctx.fillStyle = mid;
+      ctx.fillText(altLabel(hi), 0, 0);
+      ctx.fillText(altLabel(lo), 0, ctx.height - font);
+      ctx.fillStyle = blue;
+      ctx.fillText('100', ctx.width - ctx.measureText('100').width, 0);
+      ctx.fillText('0', ctx.width - ctx.measureText('0').width, ctx.height - font);
+    }
+  "
+  onActivate="
+    poll();
+    timer = setInterval(poll, 500);
+  "
+  onDeactivate="
+    if (timer !== null) {
+      if (typeof clearInterval === 'function') clearInterval(timer);
+    }
+    timer = null;
+  ">
+
+  <div id="suuntoplus">
+
+    <!-- Topmost: title field -->
+    <div class="cm-fg" style="width:100%;height:17%;">
+      <div class="sp-t-s p-hc" style="top:calc(64% - 50%e);">Last 60 min</div>
+    </div>
+
+    <object id="chart" type="canvas" build="ctx => drawChart(ctx)"
+            style="position:absolute; left:14%; width:72%; top:20%; height:52%;" />
+
+    <!-- Current values, coloured like their lines -->
+    <div class="cm-mid sp-t-s" style="top:calc(78% - 50%e);left:calc(32% - 50%e);">Altitude</div>
+    <div class="sp-vertical-center" style="top:calc(87% - 50%e);left:calc(32% - 50%e);">
+      <span class="sp-t-s f-num"><eval input="/Fusion/Altitude" outputFormat="Altitude_Fourdigits" default="--" /></span>
+      <span class="sp-t-s"><postfix /></span>
+    </div>
+    <div class="cm-mid sp-t-s" style="top:calc(78% - 50%e);left:calc(68% - 50%e);">Score</div>
+    <div class="c-lightblue sp-t-s f-num" style="top:calc(87% - 50%e);left:calc(68% - 50%e);">
+      <eval input="/Zapp/{zapp_index}/Output/acclimatization" outputFormat="Count_Fourdigits" default="--" />
+    </div>
+
+    <!-- Lower button opens the last 7 nights graph (g.html) -->
+    <:if test="{{ IS_NG3 }}">
+      <div class="btn btn-btm">
+        <img class="cm-bgc icon" src="hint-btn-bottom.png" />
+      </div>
+    </:if>
+    <:else>
+      <img class="btn-btmMask" src="a-sel-d.png" />
+    </:else>
+
+    <userInput>
+      <pushButton name="down" onClick="$.put('/Zapp/{zapp_index}/Event', 2, null, 'int32');" />
+    </userInput>
+
+  </div>
+
+</uiView>

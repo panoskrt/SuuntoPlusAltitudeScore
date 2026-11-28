@@ -1,7 +1,7 @@
 <!--
   Last 7 calendar nights from main.js, index 0 = last recorded night:
-  nightAlt = sleeping altitude (m, -1 = untracked), nightScore = acclimatization
-  to that altitude the morning after (0-100), graphTop = top of the scale (m).
+  night = sleeping altitude (m) * 128 + acclimatization to that altitude the
+  morning after (0-100), or -1 when untracked; graphTop = top of the scale (m).
   One bar per night, oldest on the left. Bar height = sleeping altitude above
   1500 m, the coloured fill = the share of it the body was adapted to, and the
   number = that night's score.
@@ -17,11 +17,15 @@
       if (--pending === 0) control('#chart', 'REFRESH');
     };
     var fetchNight = function (k) {
-      $.get('/Zapp/{zapp_index}/Output/nightAlt' + k, function (v) { alts[k] = v; received(); });
-      $.get('/Zapp/{zapp_index}/Output/nightScore' + k, function (v) { scores[k] = v; received(); });
+      $.get('/Zapp/{zapp_index}/Output/night' + k, function (v) {
+        v = Math.round(Number(v));
+        alts[k] = v >= 0 ? Math.floor(v / 128) : -1;
+        scores[k] = v >= 0 ? v % 128 : 0;
+        received();
+      });
     };
     var refresh = function () {
-      pending = 15;
+      pending = 8;
       for (var k = 0; k < 7; k++) fetchNight(k);
       $.get('/Zapp/{zapp_index}/Output/graphTop', function (v) { top = v; received(); });
     };

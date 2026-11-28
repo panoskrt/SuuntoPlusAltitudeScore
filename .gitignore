@@ -1,1 +1,8 @@
+# macOS Finder metadata
+.DS_Store
+
+# Packaged app archives
+*.zip
+
+# SuuntoPlus build output (one .fea per watch display)
 *.fea

@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-11-28
+
+### Added
+- **Live graph** (`l.html`), opened with the lower button from the score screen: altitude
+  and score over the last 20 minutes, sampled every 20 seconds, as two lines (altitude on its own
+  auto-scaled range, score on 0–100). `main.js` records the samples throughout the workout, so the
+  history survives switching screens, and sends them to the graph a page at a time (`liveHead`,
+  `live0..6`).
+
+### Changed
+- The lower button now cycles score → live graph → last 7 nights → score (the live graph comes
+  before the nights graph, which now leads back to the score screen).
+- Each graph night is now one output, `night0..6` = `altitude * 128 + score` (was `nightAlt0..6`
+  and `nightScore0..6`), and the `nightsAtAltitude` output was removed (the summary reads the
+  model directly). This frees the 8 outputs the live graph uses, within the limit of 20.
+
 ## 2026-11-20
 
 ### Added

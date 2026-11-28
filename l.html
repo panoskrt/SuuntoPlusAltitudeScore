@@ -1,17 +1,17 @@
 <!--
-  Live graph: altitude and acclimatization score over the last 20 minutes,
+  Live graph: altitude and acclimatization score over the last 60 minutes,
   newest on the right. Altitude (foreground colour) is scaled to its own
   min-max range (labels on the left), the score (blue) to 0-100 (labels on
   the right), so the two lines show how the score answers a climb or descent.
 
-  main.js samples every 20 s whichever view is shown and keeps the history,
+  main.js samples every minute whichever view is shown and keeps the history,
   because this template is rebuilt each time it is shown. It sends the history
   a page at a time while this view is up (see sendLivePage in main.js):
   liveHead = index of the page's newest sample * 4 + tag, live0..live6 = that
   sample and the six before it, each ((altitude + 1000) * 128 + score) * 4 +
   tag, with 0 for the altitude/score part when there is no sample. A page whose
   tags don't all match was read while main.js was writing the next one and is
-  dropped. The whole 20 minutes arrives within about 9 seconds.
+  dropped. The whole 60 minutes arrives within about 9 seconds.
 -->
 <uiView
   onLoad="
@@ -121,7 +121,7 @@
       ctx.font = font + 'px monospace numbers';
       ctx.lineCap = 'round';
 
-      // Baseline, and a tick every TICK samples back from now (5 min at 20 s).
+      // Baseline, and a tick every TICK samples back from now (15 min at 1 min).
       ctx.fillStyle = mid;
       ctx.fillRect(0, base, ctx.width, 2);
       for (i = POINTS - 1; i >= 0; i -= TICK) {
@@ -181,7 +181,7 @@
 
     <!-- Topmost: title field -->
     <div class="cm-fg" style="width:100%;height:17%;">
-      <div class="sp-t-s p-hc" style="top:calc(64% - 50%e);">Last 20 min</div>
+      <div class="sp-t-s p-hc" style="top:calc(64% - 50%e);">Last 60 min</div>
     </div>
 
     <object id="chart" type="canvas" build="ctx => drawChart(ctx)"

@@ -45,20 +45,20 @@ score → live graph → last 7 nights → score.
 
 ### Live graph (`l.html`)
 
-Altitude and score over the last 20 minutes, sampled every 20 seconds throughout the workout,
+Altitude and score over the last 60 minutes, sampled every minute throughout the workout,
 newest on the right, so you can see how the score responds as you climb or descend.
 
 - **White line** (black in the light theme): altitude, scaled to its own range over the window
   (at least 50 m). The range is labelled on the left.
 - **Blue line**: the score on a fixed 0–100 scale, labelled on the right.
-- **Ticks** along the bottom mark 5-minute steps back from now.
+- **Ticks** along the bottom mark 15-minute steps back from now.
 - **Altitude** and **Score** below the graph are the current values.
 
-`main.js` records the samples whichever screen is shown, so the graph keeps the full 20 minutes
+`main.js` records the samples whichever screen is shown, so the graph keeps the full 60 minutes
 when you switch screens. A template is rebuilt each time it is shown and has no storage of its
 own, so it can't keep them itself. Outputs are single numbers, so while the graph is open
 `main.js` sends the history one page of 7 samples per second (`liveHead`, `live0..6`). The newest
-samples come first, and the full 20 minutes fills in within about 9 seconds of opening the screen.
+samples come first, and the full 60 minutes fills in within about 9 seconds of opening the screen.
 
 Press the **lower button** again to open the last 7 nights graph.
 
@@ -238,7 +238,7 @@ The 20 outputs are the build tool's maximum (the docs say 25, but the tools enfo
 - `acclimatization`, `acclimatizedAltitude`, `timeAtAltitude`, `status` for the score screen;
 - `night0..6` (index 0 = last recorded night, each `altitude * 128 + score`, -1 = untracked) and
   `graphTop` for the nights graph;
-- `liveHead` and `live0..6` for the live graph: a rotating page of the 20-minute history. Each
+- `liveHead` and `live0..6` for the live graph: a rotating page of the 60-minute history. Each
   sample is `((altitude + 1000) * 128 + score) * 4 + tag`, and `liveHead` is the newest sample's
   index `* 4 + tag`. The 2-bit tag changes every page, so `l.html` drops a page it read while
   `main.js` was writing the next one. Float32 outputs hold these integers exactly.

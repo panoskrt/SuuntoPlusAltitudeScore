@@ -4,7 +4,7 @@
 
 ### Added
 - **Live graph** (`l.html`), opened with the lower button from the score screen: altitude
-  and score over the last 20 minutes, sampled every 20 seconds, as two lines (altitude on its own
+  and score over the last 60 minutes, sampled every minute, as two lines (altitude on its own
   auto-scaled range, score on 0–100). `main.js` records the samples throughout the workout, so the
   history survives switching screens, and sends them to the graph a page at a time (`liveHead`,
   `live0..6`).

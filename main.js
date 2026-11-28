@@ -52,7 +52,7 @@
 // the ascent lasts and re-arms once the gap closes by SAME_ALTITUDE.
 //
 // The lower button switches to l.html, a live graph of altitude and score
-// over the last 20 minutes. The samples are kept here, where they survive
+// over the last 60 minutes. The samples are kept here, where they survive
 // switching views (a template is rebuilt each time it is shown and has no
 // storage), and sent to it a page at a time while it is shown: see
 // sendLivePage. Pressing it again opens g.html, a graph of the last 7
@@ -76,8 +76,8 @@ var STALE_NIGHT = 1.5 * DAY;   // s; an older last night says nothing about toda
 var SPOT_MAX_AGE = 2 * 3600;   // s; older spot SpO2 readings are ignored
 var REFRESH = 900;             // s; re-read the watch history this often
 var GRAPH_NIGHTS = 7;          // calendar nights in the graph view (night0..6)
-var LIVE_SAMPLE = 20;          // s between samples in the live graph (l.html)
-var LIVE_POINTS = 60;          // samples kept: 20 minutes
+var LIVE_SAMPLE = 60;          // s between samples in the live graph (l.html)
+var LIVE_POINTS = 60;          // samples kept: 60 minutes
 var LIVE_PAGE = 7;             // samples per page (live0..live6)
 
 var TAU_UP = 3;                // days; acclimatization time constant (~90% in a week at 3000 m)
@@ -500,7 +500,7 @@ var livePoint = function (i, tag) {
 // Sends the next page of the live history while l.html is shown: liveHead =
 // index of the page's newest sample * 4 + tag (0 = none), live0..live6 = that
 // sample and the six before it. Page 0 is the newest LIVE_PAGE samples, page 1
-// the ones before, and so on; one page per second covers the 20 minutes in
+// the ones before, and so on; one page per second covers the 60 minutes in
 // about 9 seconds and then keeps it current.
 var sendLivePage = function (output) {
   var p = live.page;

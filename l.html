@@ -18,28 +18,34 @@
     var POINTS = 60;
     var PAGE = 7;
     var TICK = 15;
+    var LABEL_MAX = 0.4;
     var alts = [];
     var scores = [];
     var newest = 0;
     var lastHead = 0;
-    var timer = null;
+    var head = 0;
+    var latest = [];
     for (var s = 0; s < POINTS; s++) {
       alts.push(null);
       scores.push(null);
     }
+    for (s = 0; s < PAGE; s++) latest.push(null);
 
-    // Stores a page by sample index, first moving the window on to its newest sample.
-    var take = function (head, vals) {
-      head = Math.round(Number(head));
-      if (!(head > 0) || head === lastHead) return;
-      var tag = head % 4;
-      var idx = (head - tag) / 4;
+    // Stores the latest page once liveHead and all of live0..6 carry the same
+    // tag, first moving the window on to the page's newest sample.
+    var take = function () {
+      var h = Math.round(Number(head));
+      if (!(h > 0) || h === lastHead) return;
+      var tag = h % 4;
+      var idx = (h - tag) / 4;
+      var vals = [];
       var k;
       for (k = 0; k < PAGE; k++) {
-        vals[k] = Math.round(Number(vals[k]));
+        if (latest[k] === null || latest[k] === undefined) return;
+        vals.push(Math.round(Number(latest[k])));
         if (!(vals[k] >= 0) || vals[k] % 4 !== tag) return;
       }
-      lastHead = head;
+      lastHead = h;
       if (newest === 0) newest = idx;
       for (var shift = Math.min(POINTS, idx - newest); shift > 0; shift--) {
         alts.shift();
@@ -59,20 +65,13 @@
       control('#chart', 'REFRESH');
     };
 
-    var fetchPoint = function (k, vals, done) {
-      $.get('/Zapp/{zapp_index}/Output/live' + k, function (v) { vals[k] = v; done(); });
-    };
-
-    // Reads the page main.js is currently showing (it changes every second).
-    var poll = function () {
-      var got = 0;
-      var head = 0;
-      var vals = [];
-      var done = function () {
-        if (++got === PAGE + 1) take(head, vals);
-      };
-      $.get('/Zapp/{zapp_index}/Output/liveHead', function (v) { head = v; done(); });
-      for (var k = 0; k < PAGE; k++) fetchPoint(k, vals, done);
+    // main.js writes a new page every second; every value changes with it
+    // (the tag does), so each subscription fires once per page.
+    var follow = function (k) {
+      $.subscribe('/Zapp/{zapp_index}/Output/live' + k, function (v) {
+        latest[k] = v;
+        take();
+      });
     };
 
     var altLabel = function (v) {
@@ -157,24 +156,35 @@
       ctx.strokeStyle = blue;
       plot(ctx, scores, 0, 100, top, h);
 
-      // Scale labels: altitude on the left, score on the right.
+      // Scale labels: altitude on the left, score on the right. An altitude
+      // label wider than LABEL_MAX of the canvas (feet, or a wider watch
+      // font) is drawn smaller rather than run into the score labels.
+      var label = function (text, right, bottom) {
+        var w = ctx.measureText(text).width;
+        var size = font;
+        if (w > ctx.width * LABEL_MAX) {
+          size = Math.max(8, Math.floor(font * ctx.width * LABEL_MAX / w));
+          ctx.font = size + 'px monospace numbers';
+          w = ctx.measureText(text).width;
+        }
+        ctx.fillText(text, right ? ctx.width - w : 0, bottom ? ctx.height - size : 0);
+        ctx.font = font + 'px monospace numbers';
+      };
       ctx.fillStyle = mid;
-      ctx.fillText(altLabel(hi), 0, 0);
-      ctx.fillText(altLabel(lo), 0, ctx.height - font);
+      label(altLabel(hi), false, false);
+      label(altLabel(lo), false, true);
       ctx.fillStyle = blue;
-      ctx.fillText('100', ctx.width - ctx.measureText('100').width, 0);
-      ctx.fillText('0', ctx.width - ctx.measureText('0').width, ctx.height - font);
+      label('100', true, false);
+      label('0', true, true);
     }
   "
   onActivate="
-    poll();
-    timer = setInterval(poll, 500);
-  "
-  onDeactivate="
-    if (timer !== null) {
-      if (typeof clearInterval === 'function') clearInterval(timer);
-    }
-    timer = null;
+    // Subscriptions are released automatically when the view is deactivated.
+    $.subscribe('/Zapp/{zapp_index}/Output/liveHead', function (v) {
+      head = v;
+      take();
+    });
+    for (var k = 0; k < PAGE; k++) follow(k);
   ">
 
   <div id="suuntoplus">
@@ -184,8 +194,10 @@
       <div class="sp-t-s p-hc" style="top:calc(64% - 50%e);">Last 60 min</div>
     </div>
 
+    <!-- Ends at 68%, leaving a gap above the "Altitude" and "Score" headings
+         for the bottom scale labels (they touched it on the watch) -->
     <object id="chart" type="canvas" build="ctx => drawChart(ctx)"
-            style="position:absolute; left:14%; width:72%; top:20%; height:52%;" />
+            style="position:absolute; left:14%; width:72%; top:19%; height:49%;" />
 
     <!-- Current values, coloured like their lines -->
     <div class="cm-mid sp-t-s" style="top:calc(78% - 50%e);left:calc(32% - 50%e);">Altitude</div>

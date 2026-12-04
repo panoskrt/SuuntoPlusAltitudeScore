@@ -1,9 +1,6 @@
 <uiView
   onLoad="
     var score = -1;
-    var refreshBar = function () {
-      $.get('/Zapp/{zapp_index}/Output/acclimatization', function (v) { score = v; control('#bar', 'REFRESH'); });
-    };
 
     function drawBar(ctx) {
       var h = ctx.height;
@@ -16,8 +13,11 @@
     }
   "
   onActivate="
-    refreshBar();
-    setInterval(refreshBar, 5000);
+    // Released automatically when the view is deactivated.
+    $.subscribe('/Zapp/{zapp_index}/Output/acclimatization', function (v) {
+      score = v;
+      control('#bar', 'REFRESH');
+    });
   ">
 
   <div id="suuntoplus">

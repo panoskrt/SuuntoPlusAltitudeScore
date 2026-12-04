@@ -86,7 +86,7 @@
       <span class="sp-t-s"><postfix /></span>
     </div>
 
-    <!-- Lower button returns to the score view (t.html) -->
+    <!-- Lower button returns to the score view (t.html); upper button goes back to the live graph (l.html) -->
     <:if test="{{ IS_NG3 }}">
       <div class="btn btn-btm">
         <img class="cm-bgc icon" src="hint-btn-bottom.png" />
@@ -97,6 +97,7 @@
     </:else>
 
     <userInput>
+      <pushButton name="up" onClick="$.put('/Zapp/{zapp_index}/Event', 3, null, 'int32');" />
       <pushButton name="down" onClick="$.put('/Zapp/{zapp_index}/Event', 1, null, 'int32');" />
     </userInput>
 

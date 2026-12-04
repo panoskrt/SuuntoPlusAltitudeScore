@@ -58,7 +58,8 @@
 // sendLivePage. Pressing it again opens g.html, a graph of the last 7
 // calendar nights: each night's sleeping altitude and the score the model
 // gives it the morning after (night0..6, 0 = last recorded night, packed as
-// altitude * 128 + score, -1 = untracked).
+// altitude * 128 + score, -1 = untracked). The upper button steps back
+// through the same views in reverse.
 
 var STATE_KEY = 'altiaccli_state_v2';
 var DAY = 86400;
@@ -609,7 +610,8 @@ function onPoolLength() {}       // Is evaluated after each pool length (swimmin
 */
 
 // The lower button cycles score view -> live graph (event 3) -> nights graph
-// (event 2) -> score view (event 1); event 1 also dismisses the fast-ascent popup.
+// (event 2) -> score view (event 1) and the upper button goes the other way;
+// event 1 also dismisses the fast-ascent popup.
 function onEvent(input, output, eventId) {
   currentTemplate = eventId === 2 ? 'g' : (eventId === 3 ? 'l' : 't');
   live.page = 0; // the live graph gets its newest samples first

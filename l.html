@@ -198,7 +198,7 @@
       <eval input="/Zapp/{zapp_index}/Output/acclimatization" outputFormat="Count_Fourdigits" default="--" />
     </div>
 
-    <!-- Lower button opens the last 7 nights graph (g.html) -->
+    <!-- Lower button opens the last 7 nights graph (g.html); upper button goes back to the score view (t.html) -->
     <:if test="{{ IS_NG3 }}">
       <div class="btn btn-btm">
         <img class="cm-bgc icon" src="hint-btn-bottom.png" />
@@ -209,6 +209,7 @@
     </:else>
 
     <userInput>
+      <pushButton name="up" onClick="$.put('/Zapp/{zapp_index}/Event', 1, null, 'int32');" />
       <pushButton name="down" onClick="$.put('/Zapp/{zapp_index}/Event', 2, null, 'int32');" />
     </userInput>
 

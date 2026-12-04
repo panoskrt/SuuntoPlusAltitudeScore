@@ -66,7 +66,7 @@
       <span class="sp-t-s"><eval input="/Zapp/{zapp_index}/Output/timeAtAltitude" outputFormat="script x => (x >= 86400 ? Math.floor(x / 86400) + 'd ' + Math.floor(x % 86400 / 3600) + 'h' : Math.floor(x / 3600) + 'h ' + Math.floor(x % 3600 / 60) + 'm')" default="--" /></span>
     </div>
 
-    <!-- Lower button opens the live altitude and score graph (l.html) -->
+    <!-- Lower button opens the live altitude and score graph (l.html); upper button goes back to the last 7 nights graph (g.html) -->
     <:if test="{{ IS_NG3 }}">
       <div class="btn btn-btm">
         <img class="cm-bgc icon" src="hint-btn-bottom.png" />
@@ -77,6 +77,7 @@
     </:else>
 
     <userInput>
+      <pushButton name="up" onClick="$.put('/Zapp/{zapp_index}/Event', 2, null, 'int32');" />
       <pushButton name="down" onClick="$.put('/Zapp/{zapp_index}/Event', 3, null, 'int32');" />
     </userInput>
 

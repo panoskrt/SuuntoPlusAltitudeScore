@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-06
+
+### Fixed
+Found in a field test on the watch:
+- **Live graph** drew dots and ran through its 60 minutes in seconds: `Dev/Time` advances far
+  faster than documented (likely milliseconds). Samples are now taken every 60 `evaluate()` calls,
+  and a `Dev/Time` above 10¹¹ is read as milliseconds.
+- **Live graph froze the app** (screen stuck, buttons dead): it now redraws only when its data
+  changes, about once a minute, instead of every second.
+- **Nights graph blank**: it now reads its outputs once when shown, then subscribes for changes
+  (watch subscriptions seem to deliver changes only). The score bar does the same.
+
 ## 2026-11-28
 
 ### Added

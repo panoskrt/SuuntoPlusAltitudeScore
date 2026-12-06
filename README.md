@@ -45,7 +45,8 @@ score → live graph → last 7 nights → score.
 
 ### Live graph (`l.html`)
 
-Altitude and score over the last 60 minutes, sampled every minute throughout the workout,
+Altitude and score over the last 60 minutes, sampled about every minute (every 60 calls of
+`evaluate()`, which the watch makes about once a second) throughout the workout,
 newest on the right, so you can see how the score responds as you climb or descend.
 
 - **White line** (black in the light theme): altitude, scaled to its own range over the window
@@ -59,6 +60,8 @@ when you switch screens. A template is rebuilt each time it is shown and has no 
 own, so it can't keep them itself. Outputs are single numbers, so while the graph is open
 `main.js` sends the history one page of 7 samples per second (`liveHead`, `live0..6`). The newest
 samples come first, and the full 60 minutes fills in within about 9 seconds of opening the screen.
+The pages keep cycling after that, but the graph is redrawn only when one changes what it shows,
+about once a minute.
 
 Press the **lower button** again to open the last 7 nights graph.
 
@@ -195,7 +198,7 @@ whereas a missing `$.get` path just never answers, so the app falls back gracefu
 | Resource | Used for | Fields |
 | --- | --- | --- |
 | `Fusion/Altitude` (manifest) | Current altitude | — |
-| `Dev/Time` (manifest) | Current time (UTC) | — |
+| `Dev/Time` (manifest) | Current time (UTC); a value above 10¹¹ is read as milliseconds | — |
 | `/Daily/Sleep/{0..-6}/Data` | Last 7 nights | `altitude`, `minimumHr`, `maximumSpO2`, `averageHrv`, `quality`, `duration`, `startTimeUTC`, `endTimeUTC` |
 | `Daily/Spo2` | Latest spot SpO2 | `data.absolute`, `data.timestamp`, `data.confidence` |
 

@@ -77,7 +77,7 @@ var STALE_NIGHT = 1.5 * DAY;   // s; an older last night says nothing about toda
 var SPOT_MAX_AGE = 2 * 3600;   // s; older spot SpO2 readings are ignored
 var REFRESH = 900;             // s; re-read the watch history this often
 var GRAPH_NIGHTS = 7;          // calendar nights in the graph view (night0..6)
-var LIVE_SAMPLE = 60;          // s between samples in the live graph (l.html)
+var LIVE_SAMPLE = 60;          // evaluate() calls (about 1 s each) between live graph samples (l.html)
 var LIVE_POINTS = 60;          // samples kept: 60 minutes
 var LIVE_PAGE = 7;             // samples per page (live0..live6)
 
@@ -119,10 +119,11 @@ var lastRequest = 0;
 var nightsChanged = true;
 var stateChanged = false;
 var currentTemplate = 't';     // 't' = score view, 'g' = last 7 nights graph, 'l' = live graph, 'a' = fast-ascent alert
-// Live graph history: n = index of the newest sample (samples since t0),
-// alts/scores = the last LIVE_POINTS samples (null = no altitude), page =
-// next page to send, seq = pages sent (tags each page).
-var live = { t0: 0, n: 0, alts: [], scores: [], page: 0, seq: 0 };
+// Live graph history: ticks = evaluate() calls since the first sample, n =
+// index of the newest sample (1 = first), alts/scores = the last LIVE_POINTS
+// samples (null = no altitude), page = next page to send, seq = pages sent
+// (tags each page).
+var live = { ticks: 0, n: 0, alts: [], scores: [], page: 0, seq: 0 };
 
 var clamp01 = function (x) {
   return x < 0 ? 0 : (x > 1 ? 1 : x);
@@ -469,22 +470,16 @@ var addLive = function (altitude, score) {
   }
 };
 
-// Records a live-graph sample every LIVE_SAMPLE s, whichever view is shown.
-// Sample indices count from the first one, so time without samples shows as
-// a gap (null) rather than squeezing the line together.
-var recordLive = function (now, altitude, score) {
-  if (now <= 0) return;
-  if (!live.t0) live.t0 = now - LIVE_SAMPLE;
-  var idx = Math.floor((now - live.t0) / LIVE_SAMPLE);
-  if (idx < live.n) {
-    // The clock went back: carry on from the current index.
-    live.t0 = now - live.n * LIVE_SAMPLE;
-    return;
-  }
-  if (idx === live.n) return;
-  for (var gap = Math.min(LIVE_POINTS, idx - live.n - 1); gap > 0; gap--) addLive(null, null);
+// Records a live-graph sample every LIVE_SAMPLE evaluate() calls, whichever
+// view is shown, starting with the first altitude. It counts calls rather than
+// reading Dev/Time: on the watch, timing the samples by Dev/Time took one every
+// second with empty slots between them, so the graph ran through its 60
+// minutes in seconds and drew isolated dots instead of a line.
+var recordLive = function (altitude, score) {
+  if (!live.n && altitude === null) return;
+  if (live.ticks++ % LIVE_SAMPLE) return;
   addLive(altitude, score);
-  live.n = idx;
+  live.n++;
 };
 
 // One sample as a single output value (float32 holds integers exactly up to
@@ -502,7 +497,8 @@ var livePoint = function (i, tag) {
 // index of the page's newest sample * 4 + tag (0 = none), live0..live6 = that
 // sample and the six before it. Page 0 is the newest LIVE_PAGE samples, page 1
 // the ones before, and so on; one page per second covers the 60 minutes in
-// about 9 seconds and then keeps it current.
+// about 9 seconds and then keeps it current. l.html redraws only when a page
+// changes what it shows, so the repeats cost it no redraw.
 var sendLivePage = function (output) {
   var p = live.page;
   live.page = (p + 1) % Math.ceil(LIVE_POINTS / LIVE_PAGE);
@@ -523,6 +519,9 @@ var sendLivePage = function (output) {
 
 function evaluate(input, output) {
   var now = Number(input.Time || 0);
+  // Dev/Time is documented as seconds since 1970. A value this large can only
+  // be milliseconds, which would make the history re-read every second.
+  if (now > 1e11) now = Math.floor(now / 1000);
   var altitude = typeof input.Altitude === 'number' ? input.Altitude : null;
 
   if (now > 0 && now - lastRequest >= REFRESH) {
@@ -559,7 +558,7 @@ function evaluate(input, output) {
     alertFastAscent(est, now);
   }
 
-  recordLive(now, altitude, score);
+  recordLive(altitude, score);
   if (currentTemplate === 'l') sendLivePage(output);
 
   if (stateChanged) {

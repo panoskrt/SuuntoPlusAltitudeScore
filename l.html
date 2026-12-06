@@ -4,14 +4,20 @@
   min-max range (labels on the left), the score (blue) to 0-100 (labels on
   the right), so the two lines show how the score answers a climb or descent.
 
-  main.js samples every minute whichever view is shown and keeps the history,
+  main.js samples about every minute (every 60 evaluate() calls) whichever
+  view is shown and keeps the history,
   because this template is rebuilt each time it is shown. It sends the history
   a page at a time while this view is up (see sendLivePage in main.js):
   liveHead = index of the page's newest sample * 4 + tag, live0..live6 = that
   sample and the six before it, each ((altitude + 1000) * 128 + score) * 4 +
   tag, with 0 for the altitude/score part when there is no sample. A page whose
   tags don't all match was read while main.js was writing the next one and is
-  dropped. The whole 60 minutes arrives within about 9 seconds.
+  dropped. The whole 60 minutes arrives within about 9 seconds, and main.js
+  keeps cycling through the pages, but the chart is redrawn only when a page
+  changes what it shows: about once a minute once the history is in. With a
+  redraw on every page (once a second) the watch became unresponsive in a field
+  test once the window was full (screen frozen, buttons dead), so keep redraws
+  rare.
 -->
 <uiView
   onLoad="
@@ -46,12 +52,14 @@
         if (!(vals[k] >= 0) || vals[k] % 4 !== tag) return;
       }
       lastHead = h;
+      var changed = false;
       if (newest === 0) newest = idx;
       for (var shift = Math.min(POINTS, idx - newest); shift > 0; shift--) {
         alts.shift();
         scores.shift();
         alts.push(null);
         scores.push(null);
+        changed = true;
       }
       if (idx > newest) newest = idx;
       for (k = 0; k < PAGE; k++) {
@@ -59,10 +67,15 @@
         if (slot < 0) break;
         if (slot >= POINTS) continue;
         var p = (vals[k] - tag) / 4;
-        alts[slot] = p > 0 ? Math.floor(p / 128) - 1000 : null;
-        scores[slot] = p > 0 ? p % 128 : null;
+        var alt = p > 0 ? Math.floor(p / 128) - 1000 : null;
+        var score = p > 0 ? p % 128 : null;
+        if (alts[slot] !== alt || scores[slot] !== score) {
+          alts[slot] = alt;
+          scores[slot] = score;
+          changed = true;
+        }
       }
-      control('#chart', 'REFRESH');
+      if (changed) control('#chart', 'REFRESH');
     };
 
     // main.js writes a new page every second; every value changes with it
@@ -87,18 +100,28 @@
     var plot = function (ctx, values, lo, hi, top, h) {
       var step = ctx.width / (POINTS - 1);
       var x0 = step * (POINTS - values.length);
+      var dot = ctx.lineWidth + 2;
+      var missing = function (j) {
+        return j < 0 || j >= values.length || values[j] === null || values[j] === undefined;
+      };
       var drawing = false;
       ctx.beginPath();
       for (var i = 0; i < values.length; i++) {
-        var v = values[i];
-        if (v === null || v === undefined) {
+        if (missing(i)) {
           drawing = false;
           continue;
         }
-        var y = top + h * (1 - (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo));
-        if (drawing) ctx.lineTo(x0 + i * step, y);
-        else ctx.moveTo(x0 + i * step, y);
+        var x = x0 + i * step;
+        var y = top + h * (1 - (Math.max(lo, Math.min(hi, values[i])) - lo) / (hi - lo));
+        if (drawing) ctx.lineTo(x, y);
+        else ctx.moveTo(x, y);
         drawing = true;
+        // A sample with no neighbour (the first one, or one after a gap)
+        // makes no line, so it gets a dot.
+        if (missing(i - 1) && missing(i + 1)) {
+          ctx.fillStyle = ctx.strokeStyle;
+          ctx.fillRect(Math.min(ctx.width - dot, Math.max(0, x - dot / 2)), y - dot / 2, dot, dot);
+        }
       }
       ctx.stroke();
     };
@@ -109,10 +132,13 @@
       var blue = getStyle('css:.c-lightblue', 'color') || '#0AF';
       // Scale labels get their own rows above and below the plot, so the
       // lines (whose newest point is often at the top or bottom) never cover them.
+      // The watch draws text lower in its box than the simulator, and the
+      // bottom labels were clipped by the canvas edge there, so the bottom
+      // row is two lines tall and its labels start just under the baseline.
       var font = Math.round(ctx.height / 10);
-      var row = font + Math.round(ctx.height / 30);
-      var top = row;
-      var h = ctx.height - 2 * row;
+      var gap = Math.round(ctx.height / 30);
+      var top = font + gap;
+      var h = ctx.height - top - (2 * font + gap);
       var base = top + h;
       var tick = Math.round(ctx.height / 30) + 2;
       var i;
@@ -167,7 +193,7 @@
           ctx.font = size + 'px monospace numbers';
           w = ctx.measureText(text).width;
         }
-        ctx.fillText(text, right ? ctx.width - w : 0, bottom ? ctx.height - size : 0);
+        ctx.fillText(text, right ? ctx.width - w : 0, bottom ? base + gap : 0);
         ctx.font = font + 'px monospace numbers';
       };
       ctx.fillStyle = mid;
@@ -194,10 +220,8 @@
       <div class="sp-t-s p-hc" style="top:calc(64% - 50%e);">Last 60 min</div>
     </div>
 
-    <!-- Ends at 68%, leaving a gap above the "Altitude" and "Score" headings
-         for the bottom scale labels (they touched it on the watch) -->
     <object id="chart" type="canvas" build="ctx => drawChart(ctx)"
-            style="position:absolute; left:14%; width:72%; top:19%; height:49%;" />
+            style="position:absolute; left:14%; width:72%; top:19%; height:53%;" />
 
     <!-- Current values, coloured like their lines -->
     <div class="cm-mid sp-t-s" style="top:calc(78% - 50%e);left:calc(32% - 50%e);">Altitude</div>

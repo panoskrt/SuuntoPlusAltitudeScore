@@ -13,11 +13,15 @@
     }
   "
   onActivate="
-    // Released automatically when the view is deactivated.
-    $.subscribe('/Zapp/{zapp_index}/Output/acclimatization', function (v) {
+    // Read once, then followed for changes (a subscription alone may not
+    // deliver the current value on the watch). Released automatically when
+    // the view is deactivated.
+    var setScore = function (v) {
       score = v;
       control('#bar', 'REFRESH');
-    });
+    };
+    $.get('/Zapp/{zapp_index}/Output/acclimatization', setScore);
+    $.subscribe('/Zapp/{zapp_index}/Output/acclimatization', setScore);
   ">
 
   <div id="suuntoplus">

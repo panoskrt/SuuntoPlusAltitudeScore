@@ -11,6 +11,10 @@ nights, graphs altitude against the score live, and alerts you when you ascend f
 > mountaineering guidelines. It cannot diagnose or rule out altitude sickness. Always follow
 > established ascent guidelines and descend if you have symptoms.
 
+> **Development branch.** `develop` holds every screen, including the live graph, which still
+> misbehaves on the watch and is being tested. The stable version, with the score screen and the
+> last 7 nights graph only, is on [`main`](../../tree/main).
+
 ## Contents
 
 - [Screens](#screens)

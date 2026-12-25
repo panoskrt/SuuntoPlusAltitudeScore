@@ -5,11 +5,15 @@ A SuuntoPlus sports app for Suunto watches that estimates how well you are accli
 altitude you are at right now. It combines the time you have spent sleeping at altitude with
 the watch's own overnight measurements (sleeping altitude, heart rate, blood oxygen, HRV and sleep
 quality) into a 0–100 score. It also shows how long you have been at altitude, graphs the last 7
-nights, graphs altitude against the score live, and alerts you when you ascend faster than your acclimatization allows.
+nights, and alerts you when you ascend faster than your acclimatization allows.
 
 > **Not a medical device.** The score is an indicator built from field-data approximations and
 > mountaineering guidelines. It cannot diagnose or rule out altitude sickness. Always follow
 > established ascent guidelines and descend if you have symptoms.
+
+> **Branches.** `main` is the stable version: the score screen, the last 7 nights graph and the
+> fast-ascent alert. The [`develop`](../../tree/develop) branch adds a live altitude/score graph
+> that is still being tested on the watch.
 
 ## Contents
 
@@ -40,30 +44,7 @@ The default view when you scroll to the app during a workout.
 | **Adapted to** | Your estimated acclimatized altitude: the altitude your body is currently adapted to. |
 | **At altitude** | How long you have been continuously above 1500 m, e.g. `2d 5h`, or `3h 20m` under a day. |
 
-Press the **lower button** to open the live graph. The lower button cycles through the screens:
-score → live graph → last 7 nights → score.
-
-### Live graph (`l.html`)
-
-Altitude and score over the last 60 minutes, sampled about every minute (every 60 calls of
-`evaluate()`, which the watch makes about once a second) throughout the workout,
-newest on the right, so you can see how the score responds as you climb or descend.
-
-- **White line** (black in the light theme): altitude, scaled to its own range over the window
-  (at least 50 m). The range is labelled on the left.
-- **Blue line**: the score on a fixed 0–100 scale, labelled on the right.
-- **Ticks** along the bottom mark 15-minute steps back from now.
-- **Altitude** and **Score** below the graph are the current values.
-
-`main.js` records the samples whichever screen is shown, so the graph keeps the full 60 minutes
-when you switch screens. A template is rebuilt each time it is shown and has no storage of its
-own, so it can't keep them itself. Outputs are single numbers, so while the graph is open
-`main.js` sends the history one page of 7 samples per second (`liveHead`, `live0..6`). The newest
-samples come first, and the full 60 minutes fills in within about 9 seconds of opening the screen.
-The pages keep cycling after that, but the graph is redrawn only when one changes what it shows,
-about once a minute.
-
-Press the **lower button** again to open the last 7 nights graph.
+Press the **upper or lower button** to open the last 7 nights graph.
 
 ### Last 7 nights (`g.html`)
 
@@ -76,7 +57,7 @@ One bar per calendar night, oldest on the left:
 - **Number:** that night's score.
 - Untracked nights are left empty. Nights below 1500 m show as a flat stub.
 
-Press the **lower button** again to return to the score screen.
+Press either button again to return to the score screen.
 
 ### Fast-ascent popup (`a.html`)
 
@@ -228,23 +209,18 @@ All model constants are at the top of [`main.js`](main.js) with comments. The mo
 
 | File | Purpose |
 | --- | --- |
-| [`manifest.json`](manifest.json) | App metadata, 2 inputs, 20 outputs, 4 templates. |
+| [`manifest.json`](manifest.json) | App metadata, 2 inputs, 12 outputs, 3 templates. |
 | [`main.js`](main.js) | Model, history handling, alert logic and view switching (ES5, no `Date`). |
 | [`t.html`](t.html) | Score screen. |
 | [`g.html`](g.html) | Last 7 nights graph (canvas). |
-| [`l.html`](l.html) | Live altitude and score graph (canvas, history from `main.js`). |
 | [`a.html`](a.html) | Fast-ascent popup. |
 | [`CHANGELOG.md`](CHANGELOG.md) | Release history. |
 
-The 20 outputs are the build tool's maximum (the docs say 25, but the tools enforce 20):
+The 12 outputs (the build tool allows at most 20, although the docs say 25):
 
 - `acclimatization`, `acclimatizedAltitude`, `timeAtAltitude`, `status` for the score screen;
 - `night0..6` (index 0 = last recorded night, each `altitude * 128 + score`, -1 = untracked) and
-  `graphTop` for the nights graph;
-- `liveHead` and `live0..6` for the live graph: a rotating page of the 60-minute history. Each
-  sample is `((altitude + 1000) * 128 + score) * 4 + tag`, and `liveHead` is the newest sample's
-  index `* 4 + tag`. The 2-bit tag changes every page, so `l.html` drops a page it read while
-  `main.js` was writing the next one. Float32 outputs hold these integers exactly.
+  `graphTop` for the nights graph. Float32 outputs hold these integers exactly.
 
 The current altitude is read directly from `Fusion/Altitude` in the templates. *Nights at
 altitude* in the workout summary comes straight from the model, without an output.

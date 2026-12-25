@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-25
+
+### Changed
+- `main` is now the stable version with the score screen and the last 7 nights graph only.
+  Either button switches between the two.
+
+### Removed
+- **Live graph** (`l.html`) and its outputs (`liveHead`, `live0..6`) from `main`: it still
+  misbehaves on the watch. Everything stays on the `develop` branch for development and testing.
+
 ## 2026-12-06
 
 ### Fixed

@@ -11,15 +11,30 @@
     var alts = [-1, -1, -1, -1, -1, -1, -1];
     var scores = [0, 0, 0, 0, 0, 0, 0];
     var top = 2500;
-    // Subscriptions fire with the current value and again when main.js
-    // changes it, and are released automatically when the view is deactivated.
-    var follow = function (k) {
-      $.subscribe('/Zapp/{zapp_index}/Output/night' + k, function (v) {
-        v = Math.round(Number(v));
-        alts[k] = v >= 0 ? Math.floor(v / 128) : -1;
-        scores[k] = v >= 0 ? v % 128 : 0;
+    var setNight = function (k, v) {
+      v = Math.round(Number(v));
+      alts[k] = v >= 0 ? Math.floor(v / 128) : -1;
+      scores[k] = v >= 0 ? v % 128 : 0;
+      control('#chart', 'REFRESH');
+    };
+    var setTop = function (v) {
+      v = Math.round(Number(v));
+      if (v > 1500) {
+        top = v;
         control('#chart', 'REFRESH');
-      });
+      }
+    };
+    // Each value is read once when the view is shown and then followed for
+    // changes. With subscriptions alone this screen stayed blank on the watch,
+    // most likely because a subscription there delivers changes only, and the
+    // nights are written once and rarely change. Subscriptions are released
+    // automatically when the view is deactivated.
+    var follow = function (path, set) {
+      $.get(path, set);
+      $.subscribe(path, set);
+    };
+    var followNight = function (k) {
+      follow('/Zapp/{zapp_index}/Output/night' + k, function (v) { setNight(k, v); });
     };
 
     function drawChart(ctx) {
@@ -71,11 +86,8 @@
     }
   "
   onActivate="
-    for (var k = 0; k < 7; k++) follow(k);
-    $.subscribe('/Zapp/{zapp_index}/Output/graphTop', function (v) {
-      top = v;
-      control('#chart', 'REFRESH');
-    });
+    for (var k = 0; k < 7; k++) followNight(k);
+    follow('/Zapp/{zapp_index}/Output/graphTop', setTop);
   ">
 
   <div id="suuntoplus">
@@ -96,7 +108,7 @@
       <span class="sp-t-s"><postfix /></span>
     </div>
 
-    <!-- Lower button returns to the score view (t.html); upper button goes back to the live graph (l.html) -->
+    <!-- Either button returns to the score view (t.html) -->
     <:if test="{{ IS_NG3 }}">
       <div class="btn btn-btm">
         <img class="cm-bgc icon" src="hint-btn-bottom.png" />
@@ -107,7 +119,7 @@
     </:else>
 
     <userInput>
-      <pushButton name="up" onClick="$.put('/Zapp/{zapp_index}/Event', 3, null, 'int32');" />
+      <pushButton name="up" onClick="$.put('/Zapp/{zapp_index}/Event', 1, null, 'int32');" />
       <pushButton name="down" onClick="$.put('/Zapp/{zapp_index}/Event', 1, null, 'int32');" />
     </userInput>
 

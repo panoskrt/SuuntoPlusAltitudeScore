@@ -22,15 +22,7 @@
     { "name": "night4" },
     { "name": "night5" },
     { "name": "night6" },
-    { "name": "graphTop" },
-    { "name": "liveHead" },
-    { "name": "live0" },
-    { "name": "live1" },
-    { "name": "live2" },
-    { "name": "live3" },
-    { "name": "live4" },
-    { "name": "live5" },
-    { "name": "live6" }
+    { "name": "graphTop" }
   ],
-  "template": [{ "name": "t.html" }, { "name": "g.html" }, { "name": "l.html" }, { "name": "a.html" }]
+  "template": [{ "name": "t.html" }, { "name": "g.html" }, { "name": "a.html" }]
 }

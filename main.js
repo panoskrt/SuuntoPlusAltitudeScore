@@ -51,15 +51,10 @@
 // straight up from low altitude. It repeats at most every ALERT_REPEAT while
 // the ascent lasts and re-arms once the gap closes by SAME_ALTITUDE.
 //
-// The lower button switches to l.html, a live graph of altitude and score
-// over the last 60 minutes. The samples are kept here, where they survive
-// switching views (a template is rebuilt each time it is shown and has no
-// storage), and sent to it a page at a time while it is shown: see
-// sendLivePage. Pressing it again opens g.html, a graph of the last 7
-// calendar nights: each night's sleeping altitude and the score the model
-// gives it the morning after (night0..6, 0 = last recorded night, packed as
-// altitude * 128 + score, -1 = untracked). The upper button steps back
-// through the same views in reverse.
+// Either button switches to g.html, a graph of the last 7 calendar nights:
+// each night's sleeping altitude and the score the model gives it the morning
+// after (night0..6, 0 = last recorded night, packed as altitude * 128 + score,
+// -1 = untracked). Either button there returns to the score view.
 
 var STATE_KEY = 'altiaccli_state_v2';
 var DAY = 86400;
@@ -77,9 +72,6 @@ var STALE_NIGHT = 1.5 * DAY;   // s; an older last night says nothing about toda
 var SPOT_MAX_AGE = 2 * 3600;   // s; older spot SpO2 readings are ignored
 var REFRESH = 900;             // s; re-read the watch history this often
 var GRAPH_NIGHTS = 7;          // calendar nights in the graph view (night0..6)
-var LIVE_SAMPLE = 60;          // s between samples in the live graph (l.html)
-var LIVE_POINTS = 60;          // samples kept: 60 minutes
-var LIVE_PAGE = 7;             // samples per page (live0..live6)
 
 var TAU_UP = 3;                // days; acclimatization time constant (~90% in a week at 3000 m)
 var MAX_GAIN_PER_DAY = 500;    // m; the 500 m/day sleeping-ascent guideline above 3000 m
@@ -118,12 +110,7 @@ var spot = null;               // latest spot SpO2 reading
 var lastRequest = 0;
 var nightsChanged = true;
 var stateChanged = false;
-var currentTemplate = 't';     // 't' = score view, 'g' = last 7 nights graph, 'l' = live graph, 'a' = fast-ascent alert
-// Live graph history: n = index of the newest sample (samples since t0),
-// alts/scores = the last LIVE_POINTS samples (null = no altitude), page =
-// next page to send, seq = pages sent (tags each page).
-var live = { t0: 0, n: 0, alts: [], scores: [], page: 0, seq: 0 };
-
+var currentTemplate = 't';     // 't' = score view, 'g' = last 7 nights graph, 'a' = fast-ascent alert
 var clamp01 = function (x) {
   return x < 0 ? 0 : (x > 1 ? 1 : x);
 };
@@ -460,69 +447,11 @@ var graphNight = function (slot) {
   return alt < 0 ? -1 : alt * 128 + model.graphScore[slot];
 };
 
-var addLive = function (altitude, score) {
-  live.alts.push(altitude);
-  live.scores.push(score);
-  if (live.alts.length > LIVE_POINTS) {
-    live.alts.shift();
-    live.scores.shift();
-  }
-};
-
-// Records a live-graph sample every LIVE_SAMPLE s, whichever view is shown.
-// Sample indices count from the first one, so time without samples shows as
-// a gap (null) rather than squeezing the line together.
-var recordLive = function (now, altitude, score) {
-  if (now <= 0) return;
-  if (!live.t0) live.t0 = now - LIVE_SAMPLE;
-  var idx = Math.floor((now - live.t0) / LIVE_SAMPLE);
-  if (idx < live.n) {
-    // The clock went back: carry on from the current index.
-    live.t0 = now - live.n * LIVE_SAMPLE;
-    return;
-  }
-  if (idx === live.n) return;
-  for (var gap = Math.min(LIVE_POINTS, idx - live.n - 1); gap > 0; gap--) addLive(null, null);
-  addLive(altitude, score);
-  live.n = idx;
-};
-
-// One sample as a single output value (float32 holds integers exactly up to
-// 2^24): ((altitude + 1000) * 128 + score) * 4 + tag, with 0 in place of the
-// altitude/score part when there is no sample. The tag lets l.html reject a
-// page read while the next one was being written.
-var livePoint = function (i, tag) {
-  var alt = i >= 0 ? live.alts[i] : null;
-  if (alt === null || alt === undefined) return tag;
-  alt = Math.round(Math.max(-999, Math.min(9999, alt)));
-  return ((alt + 1000) * 128 + live.scores[i]) * 4 + tag;
-};
-
-// Sends the next page of the live history while l.html is shown: liveHead =
-// index of the page's newest sample * 4 + tag (0 = none), live0..live6 = that
-// sample and the six before it. Page 0 is the newest LIVE_PAGE samples, page 1
-// the ones before, and so on; one page per second covers the 60 minutes in
-// about 9 seconds and then keeps it current.
-var sendLivePage = function (output) {
-  var p = live.page;
-  live.page = (p + 1) % Math.ceil(LIVE_POINTS / LIVE_PAGE);
-  var tag = live.seq % 4;
-  live.seq++;
-  var idx = live.n - p * LIVE_PAGE;
-  var i = live.alts.length - 1 - p * LIVE_PAGE;
-  output.liveHead = idx > 0 ? idx * 4 + tag : 0;
-  // Literal output names only: the build maps each one to a slot.
-  output.live0 = livePoint(i, tag);
-  output.live1 = livePoint(i - 1, tag);
-  output.live2 = livePoint(i - 2, tag);
-  output.live3 = livePoint(i - 3, tag);
-  output.live4 = livePoint(i - 4, tag);
-  output.live5 = livePoint(i - 5, tag);
-  output.live6 = livePoint(i - 6, tag);
-};
-
 function evaluate(input, output) {
   var now = Number(input.Time || 0);
+  // Dev/Time is documented as seconds since 1970. A value this large can only
+  // be milliseconds, which would make the history re-read every second.
+  if (now > 1e11) now = Math.floor(now / 1000);
   var altitude = typeof input.Altitude === 'number' ? input.Altitude : null;
 
   if (now > 0 && now - lastRequest >= REFRESH) {
@@ -544,10 +473,9 @@ function evaluate(input, output) {
     output.graphTop = model.graphTop;
   }
 
-  var score = null;
   if (now > 0 && altitude !== null) {
     var est = estimate(now, altitude);
-    score = scoreFor(altitude, est.a);
+    var score = scoreFor(altitude, est.a);
     var status = 0;
     if (altitude > THRESHOLD) {
       status = est.caution || (score < 40 ? 1 : (score < 75 ? 2 : 3));
@@ -558,9 +486,6 @@ function evaluate(input, output) {
     output.status = status;
     alertFastAscent(est, now);
   }
-
-  recordLive(now, altitude, score);
-  if (currentTemplate === 'l') sendLivePage(output);
 
   if (stateChanged) {
     stateChanged = false;
@@ -596,7 +521,6 @@ function onLoad(input, output) {
   output.acclimatizedAltitude = 0;
   output.timeAtAltitude = 0;
   output.status = 0;
-  output.liveHead = 0;
 }
 
 /* Other available callbacks:
@@ -609,12 +533,11 @@ function onInterval() {}         // Is evaluated on interval
 function onPoolLength() {}       // Is evaluated after each pool length (swimming)
 */
 
-// The lower button cycles score view -> live graph (event 3) -> nights graph
-// (event 2) -> score view (event 1) and the upper button goes the other way;
-// event 1 also dismisses the fast-ascent popup.
+// Event 2 (either button on the score view) opens the nights graph; event 1
+// (either button there) returns to the score view and also dismisses the
+// fast-ascent popup.
 function onEvent(input, output, eventId) {
-  currentTemplate = eventId === 2 ? 'g' : (eventId === 3 ? 'l' : 't');
-  live.page = 0; // the live graph gets its newest samples first
+  currentTemplate = eventId === 2 ? 'g' : 't';
   unload('_cm'); // Unload & reload the screen to rerun getUserInterface
 }
 

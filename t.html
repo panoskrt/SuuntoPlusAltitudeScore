@@ -13,11 +13,15 @@
     }
   "
   onActivate="
-    // Released automatically when the view is deactivated.
-    $.subscribe('/Zapp/{zapp_index}/Output/acclimatization', function (v) {
+    // Read once, then followed for changes (a subscription alone may not
+    // deliver the current value on the watch). Released automatically when
+    // the view is deactivated.
+    var setScore = function (v) {
       score = v;
       control('#bar', 'REFRESH');
-    });
+    };
+    $.get('/Zapp/{zapp_index}/Output/acclimatization', setScore);
+    $.subscribe('/Zapp/{zapp_index}/Output/acclimatization', setScore);
   ">
 
   <div id="suuntoplus">
@@ -66,7 +70,7 @@
       <span class="sp-t-s"><eval input="/Zapp/{zapp_index}/Output/timeAtAltitude" outputFormat="script x => (x >= 86400 ? Math.floor(x / 86400) + 'd ' + Math.floor(x % 86400 / 3600) + 'h' : Math.floor(x / 3600) + 'h ' + Math.floor(x % 3600 / 60) + 'm')" default="--" /></span>
     </div>
 
-    <!-- Lower button opens the live altitude and score graph (l.html); upper button goes back to the last 7 nights graph (g.html) -->
+    <!-- Either button opens the last 7 nights graph (g.html) -->
     <:if test="{{ IS_NG3 }}">
       <div class="btn btn-btm">
         <img class="cm-bgc icon" src="hint-btn-bottom.png" />
@@ -78,7 +82,7 @@
 
     <userInput>
       <pushButton name="up" onClick="$.put('/Zapp/{zapp_index}/Event', 2, null, 'int32');" />
-      <pushButton name="down" onClick="$.put('/Zapp/{zapp_index}/Event', 3, null, 'int32');" />
+      <pushButton name="down" onClick="$.put('/Zapp/{zapp_index}/Event', 2, null, 'int32');" />
     </userInput>
 
   </div>
